@@ -1,5 +1,5 @@
 {
- "updated": "2026-11-26",
+ "updated": "2026-11-30",
  "items": [
   {
    "id": "202609011400-JOLTS",
@@ -1520,6 +1520,22 @@
    "approx": false
   },
   {
+   "id": "ff-202611300105-BOJGovUedaSpeaks",
+   "t": "2026-11-30T01:05Z",
+   "code": "Speech",
+   "title": "Япон · BOJ Gov Ueda Speaks",
+   "imp": 3,
+   "tags": [
+    "GBPJPY",
+    "XAU"
+   ],
+   "cur": "JPY",
+   "note": "",
+   "src": "ForexFactory",
+   "allDay": false,
+   "approx": false
+  },
+  {
    "id": "202612011500-ISM",
    "t": "2026-12-01T15:00Z",
    "code": "ISM",
@@ -1585,6 +1601,76 @@
    "cur": "USD",
    "note": "11-р сар · ажилгүйдлийн түвшин хамт",
    "src": "BLS",
+   "allDay": false,
+   "approx": false
+  },
+  {
+   "id": "ff-202612041330-AverageHourlyEarningsmm",
+   "t": "2026-12-04T13:30Z",
+   "code": "Average",
+   "title": "АНУ · Average Hourly Earnings m/m",
+   "imp": 3,
+   "tags": [
+    "XAU",
+    "XAG",
+    "DXY",
+    "OIL"
+   ],
+   "cur": "USD",
+   "note": "Таамаг 0.3% · Өмнөх 0.4%",
+   "src": "ForexFactory",
+   "allDay": false,
+   "approx": false
+  },
+  {
+   "id": "ff-202612041330-UnemploymentRate",
+   "t": "2026-12-04T13:30Z",
+   "code": "Jobs",
+   "title": "АНУ · Unemployment Rate",
+   "imp": 3,
+   "tags": [
+    "XAU",
+    "XAG",
+    "DXY",
+    "OIL"
+   ],
+   "cur": "USD",
+   "note": "Таамаг 4.1% · Өмнөх 4.1%",
+   "src": "ForexFactory",
+   "allDay": false,
+   "approx": false
+  },
+  {
+   "id": "ff-202612041500-PrelimUoMConsumerSentime",
+   "t": "2026-12-04T15:00Z",
+   "code": "UoM",
+   "title": "АНУ · Prelim UoM Consumer Sentiment",
+   "imp": 2,
+   "tags": [
+    "XAU",
+    "XAG",
+    "DXY"
+   ],
+   "cur": "USD",
+   "note": "Таамаг 53.1 · Өмнөх 51.0",
+   "src": "ForexFactory",
+   "allDay": false,
+   "approx": false
+  },
+  {
+   "id": "ff-202612041500-PrelimUoMInflationExpect",
+   "t": "2026-12-04T15:00Z",
+   "code": "UoM",
+   "title": "АНУ · Prelim UoM Inflation Expectations",
+   "imp": 2,
+   "tags": [
+    "XAU",
+    "XAG",
+    "DXY"
+   ],
+   "cur": "USD",
+   "note": "Өмнөх 4.3%",
+   "src": "ForexFactory",
    "allDay": false,
    "approx": false
   },
