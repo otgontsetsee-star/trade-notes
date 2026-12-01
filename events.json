@@ -1,5 +1,5 @@
 {
- "updated": "2026-11-30",
+ "updated": "2026-12-01",
  "items": [
   {
    "id": "202609011400-JOLTS",
@@ -1652,7 +1652,7 @@
     "DXY"
    ],
    "cur": "USD",
-   "note": "Таамаг 53.1 · Өмнөх 51.0",
+   "note": "Таамаг 53.4 · Өмнөх 51.0",
    "src": "ForexFactory",
    "allDay": false,
    "approx": false
