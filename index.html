@@ -2173,6 +2173,7 @@ async function vaultOpen(pass, rawB64){
   }
   var key = await crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["decrypt"]);
   var pt = await crypto.subtle.decrypt({name:"AES-GCM", iv:b64u8(o.iv)}, key, b64u8(o.ct));
+  if(o.z === "gzip") pt = await new Response(new Blob([pt]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
   var data = JSON.parse(new TextDecoder().decode(pt));
   try{ localStorage.setItem("xau_vault_key", u8b64(raw)); }catch(e){}
   vaultApply(data, o.exportedAt);
@@ -2229,11 +2230,54 @@ function vaultMoveAccts(vt, map){
   });
   return moved;
 }
+/* vault-ын «reconcile»: тухайн дансны тодорхой хугацааны арилжааг MT5-ийн жинхэнэ жагсаалттай яг тааруулна.
+   Таарсан арилжааны тэмдэглэл хадгалагдана; MT5-д байхгүй (давхардсан г.м.) арилжааг устгаж нөөцөлнө; дутууг нэмнэ. Нэг удаа л ажиллана. */
+function vaultReconcile(o, map){
+  var rs = Array.isArray(o.reconcile) ? o.reconcile : [], done = {}, info = {add:0, del:0, fix:0, ran:false};
+  try{ done = JSON.parse(localStorage.getItem("xau_rec_done") || "{}") || {}; }catch(e){}
+  rs.forEach(function(r){
+    if(!r || !r.id || !r.acct || done[r.id]) return;
+    var inW = function(t){ var k = (t.date||"") + " " + (t.time||"00:00"); return k >= r.from && k <= r.to; };
+    var A = o.trades.filter(function(t){ return t && t.acct === r.acct && inW(t); });
+    var L = Object.keys(map).map(function(k){ return map[k]; }).filter(function(t){ return acctOf(t) === r.acct && inW(t); });
+    var used = {}, removed = [];
+    function has(z){ return z !== undefined && z !== "" && z !== 0 && z !== false && !(Array.isArray(z) && !z.length) && !(z && typeof z === "object" && !Array.isArray(z) && !Object.keys(z).length); }
+    L.forEach(function(x){
+      var best = null, bd = 1e9;
+      A.forEach(function(a){
+        if(used[a.id]) return;
+        if(a.id === x.id){ best = a; bd = -1; return; }
+        if(bd < 0 || a.date !== x.date || a.dir !== x.dir || Math.abs(num(a.lot) - num(x.lot)) > 1e-4) return;
+        var d = Math.abs(num(a.entry) - num(x.entry)), tol = num(a.entry) > 50 ? 0.06 : 0.0002;
+        if(d <= tol && d < bd){ best = a; bd = d; }
+      });
+      if(!best){ removed.push(x); delete map[x.id]; return; }
+      used[best.id] = 1;
+      var m = Object.assign({}, best);
+      JOURNAL_KEYS.forEach(function(k){ if(has(x[k])) m[k] = x[k]; });
+      if(has(x.sl) && !has(m.sl)) m.sl = x.sl;
+      if(has(x.tp) && !has(m.tp)) m.tp = x.tp;
+      if(Math.abs(calc(x).pl - calc(m).pl) > 0.005) info.fix++;
+      if(x.id !== m.id) delete map[x.id];
+      map[m.id] = m;
+    });
+    A.forEach(function(a){ if(!used[a.id]){ map[a.id] = Object.assign({}, a); info.add++; } });
+    A.forEach(function(a){ var t = map[a.id]; if(t && !t.session && t.time) t.session = autoSession(t.time, srvOffAt(t.date)); });
+    info.del += removed.length; info.ran = true;
+    if(removed.length){
+      try{ var bk = JSON.parse(localStorage.getItem("xau_rec_backup") || "[]"); localStorage.setItem("xau_rec_backup", JSON.stringify(bk.concat(removed))); }catch(e){}
+    }
+    done[r.id] = 1;
+  });
+  try{ localStorage.setItem("xau_rec_done", JSON.stringify(done)); }catch(e){}
+  return info;
+}
 function vaultApply(o, ver){
   if(!o || !Array.isArray(o.trades)) return;
   /* энэ төхөөрөмж дээр өгөгдөл байвал зөвхөн шинийг нэмнэ (засварууд дарагдахгүй) */
   var all = allTrades(), had = all.length > 0, map = {}, n = 0;
   all.forEach(function(t){ map[t.id] = t; });
+  var rec = vaultReconcile(o, map);
   var moved = vaultMoveAccts(o.trades, map);
   o.trades.forEach(function(t){ if(t && t.id && (!had || !map[t.id])){ if(!map[t.id]) n++; map[t.id] = t; } });
   var added = importSettings(o.settings, had);
@@ -2251,7 +2295,9 @@ function vaultApply(o, ver){
   try{ localStorage.setItem("xau_hide_demo","1"); localStorage.setItem("xau_vault_seen", ver || ""); }catch(e){}
   saveLocal(); applyRules(); vaultClose(); render();
   if(!localStorage.getItem("xau_lock")) sha("0000").then(function(h){ lockSet({on:true, pin:h}); try{ sessionStorage.setItem("xau_unlocked", String(Date.now())); }catch(e){} });
-  if(had && moved && !(added && added.length)){
+  if(had && rec.ran && (rec.add || rec.del || rec.fix)){
+    toast("MT5-тай тулгалаа: "+[rec.add ? rec.add+" дутуу арилжаа нэмэгдлээ" : "", rec.del ? rec.del+" илүү/давхар арилжаа хасагдлаа" : "", rec.fix ? rec.fix+" арилжааны ашиг засагдлаа" : ""].filter(Boolean).join(" · "));
+  } else if(had && moved && !(added && added.length)){
     toast(moved+" арилжааг зөв дансанд нь шилжүүллээ"+(n ? " · "+n+" шинэ" : ""));
   } else if(had && added && added.length){
     var nm = acctList().filter(function(x){ return added.indexOf(x.id) >= 0; }).map(function(x){ return x.account; }).join(", ");
@@ -3780,7 +3826,7 @@ function shotPrompt(){
     "Today's date is "+ymd(new Date())+". Times shown in MT5 are broker server time (UTC+"+off+"); copy them exactly as shown, do not convert.",
     "Return every distinct trade (position) you can see. Read only what is visible. Use null for anything not visible; never invent values.",
     "Field rules:",
-    "- symbol: return \"XAUUSD\" or \"GBPJPY\". XM shows gold as \"GOLD\" (others as \"gold\" or \"XAUUSDm\") - return \"XAUUSD\". Drop broker suffixes like m or .m.",
+    "- symbol: gold is \"XAUUSD\" (XM shows it as \"GOLD\", others as \"gold\" or \"XAUUSDm\"). Any other instrument: return its name as shown, e.g. \"GBPJPY\", \"GBPAUD\". Drop broker suffixes like m or .m.",
     "- dir: \"buy\" or \"sell\".",
     "- lot: volume in lots (0.01 = 0.01).",
     "- entry: open price. exit: close price, or null if the trade is still open.",
@@ -3789,6 +3835,7 @@ function shotPrompt(){
     "- profit: the profit number shown for the trade in account currency (negative for a loss), before commission and swap. commission, swap: numbers if shown, else null.",
     "- ticket: position/order ticket number as a string if visible (e.g. \"#123456789\" -> \"123456789\").",
     "- closed_by: \"tp\" or \"sl\" if the screenshot marks the close as take profit / stop loss, else null. In MT5 History a red-highlighted S/L cell means it closed at stop loss, a green-highlighted T/P cell means take profit; [sl] / [tp] in the comment means the same.",
+    "- MT5 phone app History > Deals: each deal is a block like 'GOLD sell, in' / '0.01 at 3859.71' / '2026.11.17 16:13:21', and the closing deal 'GOLD buy, out' / '0.01 at 3862.54' with the profit on the right. Pair each 'out' deal with its earlier 'in' deal of the same symbol and opposite side into ONE trade (dir = side of the 'in' deal, entry = in price, exit = out price, open time = in time, close time = out time, profit = the out deal's profit). If one 'in' is closed by several 'out' deals, return one trade per 'out' with that out's volume. An 'in' with no 'out' yet is an open trade (exit null). Ignore Balance / Credit rows and the Deposit / Credit / Withdrawal / Profit summary. Rows half hidden under the app's floating bars are duplicates of rows on another screenshot: skip them.",
     "- MT5 phone app (iPhone/Android) History > Positions: each trade is a block like 'GOLD, sell 0.01' with '4012.35 → 4020.10' (open → close price) and the profit on the right, plus the close date/time like '2026.10.08 10:15:22'. Tapping a row may also show Open time, S/L, T/P, Swap, Commission, Position id. Read those when visible.",
     "- An MT5 History row reads: Time (open), Symbol, Ticket, Type, Volume, Price (open), S/L, T/P, Time (close), Price (close), Profit, Change.",
     "For an MT5 History list where a position shows as two deals (in and out), merge them into one trade. Ignore the summary line (Profit / Credit / Deposit / Balance).",
@@ -3981,7 +4028,7 @@ function ocrPrep(file){
 }
 /* алтны нэрийг дансны бусад арилжаатай ижил болгоно (XM: GOLD) */
 function goldSym(){ return state.trades.some(function(t){ return t.symbol === "GOLD"; }) ? "GOLD" : "XAUUSD"; }
-function ocrSym(s){ return /gbp|jpy/i.test(s||"") ? "GBPJPY" : goldSym(); }
+function ocrSym(s){ var u = String(s||"").toUpperCase().replace(/[^A-Z]/g, ""); if(!u || /GOLD|XAU|G0LD|COLD|GOL|GUL|OLD|GOI/.test(u) || /^G.L.?$/.test(u)) return goldSym(); if(/GBPJ|GBPUJ|JPY/.test(u)) return "GBPJPY"; return u.replace(/^(.{6}).*$/, "$1"); }
 /* OCR-оор уншсан MT5 History мөрүүд */
 function parseOcrRows(text){
   var out = [], tried = 0;
@@ -4018,7 +4065,7 @@ function parseOcrRows(text){
       emoBefore:"", emoAfter:"", confidence:0, notes:"", chart:"", ideaSrc:"", exitReason:""
     };
     /* алтан дээр ашгийг үнээс шалгах — таарахгүй бол үнээр бодно */
-    if(sym !== "GBPJPY" && profit !== null){
+    if(sym === goldSym() && profit !== null){
       var exp = (exit - entry) * (dir === "buy" ? 1 : -1) * lot * CONTRACT;
       if(Math.abs(profit - exp) > Math.max(0.08, Math.abs(exp) * 0.04)){ t.plOverride = ""; t._warn = true; }
     }
@@ -4029,78 +4076,87 @@ function parseOcrRows(text){
   out.skipped = Math.max(0, tried - out.length);
   return out;
 }
-/* MT5 утасны апп (iPhone/Android) History: «GOLD, sell 0.01   -0.04» / «3572.86 → 3572.90   2026.11.20 17:04:29» */
+/* MT5 утасны апп (iPhone/Android) History.
+   Positions: «GOLD, sell 0.01   -0.04» / «3572.86 → 3572.90   2026.11.20 17:04:29»
+   Deals:     «GOLD sell, in» / «0.01 at 3859.71   2026.11.17 16:13:21», «GOLD buy, out   -2.83» / «0.01 at 3862.54 …» */
 function parseOcrMobile(text){
   var lines = text.split(/\r?\n/), blocks = [], cur = null;
-  var HEAD = /^\W{0,3}([A-Za-z][A-Za-z0-9.#]{2,11})\s*[,.;:]?\s+(b[uv][yv]|s[e3][l1!|iI]{1,2})(?=[\s,.]|$)[\s,.]*(in|out|by)?\s*(\d{1,3}[.,]\d{1,2})(?!\d)(.*)$/i;
+  var HEAD = /^\W{0,3}([A-Za-z][A-Za-z0-9.#]{2,11})\s*[,.;:]?\s+(b[uv][yv]|s[e3][l1!|iI]{1,2})(?=[\s,.;:]|$)[\s,.;:]*(in\/out|in|ir|ln|1n|out|0ut|oul|by)?(?=[\s,.;:\-]|$)[\s,.;:]*(\d{1,3}[.,]\d{1,2}(?!\d))?(.*)$/i;
   lines.forEach(function(raw){
     var line = raw.replace(/[‘’`´]/g, "'").trim(); if(!line) return;
+    if(/^\W{0,3}(balance|credit|deposit|withdraw|profit|swap|commission|positions|orders|deals|quotes|history)\b/i.test(line)){ cur = null; return; }
     var h = line.match(HEAD);
-    if(h && !/^(profit|deposit|balance|swap|commission|credit|withdraw)/i.test(h[1])){
-      cur = {sym:h[1], dir:/^s/i.test(h[2]) ? "sell" : "buy", io:(h[3]||"").toLowerCase(), lot:num(h[4].replace(",", ".")), rest:[h[5]||""]};
+    if(h){
+      var io = (h[3]||"").toLowerCase(); io = /^(ir|ln|1n)$/.test(io) ? "in" : /^(0ut|oul)$/.test(io) ? "out" : io; if(io === "in/out" || io === "by") io = "";
+      cur = {sym:h[1], dir:/^s/i.test(h[2]) ? "sell" : "buy", io:io, lot:h[4] ? num(h[4].replace(",", ".")) : 0, lotRaw:h[4]||"", head:h[5]||"", rest:[]};
       blocks.push(cur); return;
     }
     if(cur) cur.rest.push(line);
   });
   var md = function(x){ return mtDate(String(x).replace(/^(\d{4})\D(\d{2})\D(\d{2})\s+(\d{2})\D(\d{2}).*$/, "$1.$2.$3 $4:$5")); };
   var dRe = /(\d{4})[.\-\/:](\d{2})[.\-\/:](\d{2})\s+(\d{2})[:.](\d{2})(?:[:.]\d{2})?/g;
-  var deals = [];
+  var noD = function(l){ dRe.lastIndex = 0; var r = l.replace(dRe, " "); dRe.lastIndex = 0; return r; };
+  var deals = [], seen = {};
   var out = blocks.map(function(b){
-    var all = b.rest.join("\n"), dates = [], open = null, sl = 0, tp = 0, swap = 0, comm = 0, ticket = "", m;
+    var dates = [], open = null, sl = 0, tp = 0, swap = 0, comm = 0, ticket = "", lot = b.lot, at = null, m;
     b.rest.forEach(function(l){
       var dm = l.match(/(\d{4})[.\-\/:](\d{2})[.\-\/:](\d{2})\s+(\d{2})[:.](\d{2})/);
       var lab = l.toLowerCase().replace(/\s+/g, "");
-      var val = (l.replace(dRe, " ").split(/[:：]/).slice(1).join(":").match(/-?\d+(?:[.,]\d+)?/) || [""])[0].replace(",", ".");
+      var val = (noD(l).split(/[:：]/).slice(1).join(":").match(/-?\d+(?:[.,]\d+)?/) || [""])[0].replace(",", ".");
       if(/^s\/?l\b|^s\/l|^stoploss/.test(lab)) sl = num(val);
       else if(/^t\/?p\b|^t\/p|^takeprofit/.test(lab)) tp = num(val);
       else if(/^swap/.test(lab)) swap = num(val);
       else if(/^commission|^комис/.test(lab)) comm = num(val);
       else if(/^(open|нээ)/.test(lab) && dm) open = dm;
       var tk = l.match(/(?:#|\bid\b|position|ticket|order)\s*:?\s*#?\s*(\d{6,})/i); if(tk) ticket = tk[1];
+      var am = noD(l).match(/^\W{0,2}(\d{1,3}[.,]\d{1,2})\s*(?:at|a[t1il]|@)\s*(\d{1,6}[.,]\d{1,5})/i);
+      if(am && !at) at = am;
+      dRe.lastIndex = 0;
+      while((m = dRe.exec(l))) dates.push(m);
+      dRe.lastIndex = 0;
     });
-    while((m = dRe.exec(all))) dates.push(m);
-    dRe.lastIndex = 0;
-    /* үнэ: огноо, хувь хассаны дараах аравтын бутархай тоонууд */
-    var clean = all.replace(dRe, " ").replace(/-?\d+(?:\.\d+)?\s*%/g, " ");
-    dRe.lastIndex = 0;
-    var priceLine = b.rest.slice(1).concat(b.rest[0]).filter(function(l){ return !/^\s*(s\s*\/\s*l|t\s*\/\s*p|swap|commission|open|id|position)/i.test(l); })
-      .map(function(l){ return l.replace(dRe, " "); }).join(" ");
-    dRe.lastIndex = 0;
-    var pr = (priceLine.match(/\d{2,5}\.\d{2,5}/g) || []).map(num).filter(function(v){ return v > 50; });
-    var pf = (b.rest[0].replace(dRe, " ").match(/[-–—]?\s?\d+(?:[ ,]\d{3})*\.\d{2}\b/g) || []);
-    dRe.lastIndex = 0;
-    var profit = pf.length ? num(pf[pf.length-1].replace(/[–—]/, "-").replace(/[\s,]/g, "")) : null;
-    if(profit === null){
-      var nx = (b.rest[1] || "").replace(dRe, " "); dRe.lastIndex = 0;
-      var pm = nx.match(/(?:^|\s)([-–—]?\d+\.\d{2})\s*$/); if(pm && pr.length > 2) profit = num(pm[1].replace(/[–—]/, "-"));
+    var priceLine = b.rest.filter(function(l){ return !/^\s*(s\s*\/\s*l|t\s*\/\s*p|swap|commission|open|id|position)/i.test(l); })
+      .map(function(l){ return noD(l).replace(/^\W{0,2}\d{1,3}[.,]\d{1,2}\s*(?:at|a[t1il]|@)\s*/i, ""); }).join(" ");
+    var pr = (priceLine.match(/\d{1,5}\.\d{2,5}/g) || []).map(num).filter(function(v){ return v > 0.5; });
+    var head = b.head;
+    if(at){ /* «0.01 at 3859.71» мөртэй бол толгой дахь тоо нь лот биш, ашиг */
+      if(b.lot) head = b.lotRaw + " " + head;
+      lot = num(at[1].replace(",", "."));
     }
+    var pf = (noD(head).match(/[-–—]?\s?\d+(?:[ ,]\d{3})*\.\d{2}\b/g) || []);
+    var profit = pf.length ? num(pf[pf.length-1].replace(/[–—]/, "-").replace(/[\s,]/g, "")) : null;
     var sym = ocrSym(b.sym);
+    if(!b.io && at && pr.length < 2) b.io = profit !== null ? "out" : "in";
     if(b.io){ /* Deals таб: in/out тусдаа мөр */
-      deals.push({sym:sym, dir:b.dir, io:b.io, lot:b.lot, price:pr[0]||0, d:dates[0] ? md(dates[0][0]) : null, profit:profit, comm:comm, swap:swap, ticket:ticket});
+      var dd = dates[0] ? md(dates[0][0]) : null, px = pr[0] || 0;
+      if(!dd || !px || !(lot > 0 && lot < 100)) return null;
+      var key = [sym, b.dir, b.io, lot, px, dd.date, dd.time].join("|");
+      if(!seen[key]){ seen[key] = 1; deals.push({sym:sym, dir:b.dir, io:b.io, lot:lot, left:lot, price:px, d:dd, ts:dates[0][0], profit:profit, comm:comm, swap:swap, ticket:ticket}); }
       return null;
     }
-    if(pr.length < 2 || !(b.lot > 0 && b.lot < 100)) return null;
+    if(pr.length < 2 || !(lot > 0 && lot < 100)) return null;
     var entry = pr[0], exit = pr[1];
     var rest = dates.filter(function(x){ return !open || x[0].slice(0,16) !== open[0].slice(0,16); });
-    if(!open && rest.length > 1) rest.sort(function(a, b){ return a[0] < b[0] ? -1 : 1; });
+    if(!open && rest.length > 1) rest.sort(function(a, c){ return a[0] < c[0] ? -1 : 1; });
     var cd = rest.length ? md(rest[rest.length-1][0]) : (open ? md(open[0]) : null);
     var od = open ? md(open[0]) : (rest.length > 1 ? md(rest[0][0]) : null);
     if(!cd) return null;
-    return mobTrade(sym, b.dir, b.lot, entry, exit, sl, tp, od, cd, profit, comm + swap, ticket);
+    return mobTrade(sym, b.dir, lot, entry, exit, sl, tp, od, cd, profit, comm + swap, ticket);
   }).filter(Boolean);
-  /* Deals: in → out хосолно */
+  /* Deals: цагаар эрэмбэлээд in → out хосолно (хэсэгчлэн хаасныг ч) */
+  var tsn = function(d){ return d.ts.replace(/\D/g, ""); };
+  deals.sort(function(a, c){ return tsn(a) < tsn(c) ? -1 : tsn(a) > tsn(c) ? 1 : (a.io === "in" ? -1 : 1); });
   var opens = [];
   deals.forEach(function(d){
     if(d.io === "in"){ opens.push(d); return; }
-    if(d.io !== "out" || !d.d) return;
-    var k = -1;
-    for(var i = 0; i < opens.length; i++){ var o = opens[i]; if(o.sym === d.sym && o.dir !== d.dir && Math.abs(o.lot - d.lot) < 1e-6){ k = i; break; } }
-    var o2 = k >= 0 ? opens.splice(k, 1)[0] : null;
-    if(!o2 || !o2.price || !d.price) return;
-    out.push(mobTrade(d.sym, o2.dir, d.lot, o2.price, d.price, 0, 0, o2.d, d.d, d.profit, d.comm + d.swap + o2.comm, d.ticket || o2.ticket));
+    var o2 = null;
+    for(var i = 0; i < opens.length; i++){ var o = opens[i]; if(o.sym === d.sym && o.dir !== d.dir && o.left >= d.lot - 1e-6){ o2 = o; break; } }
+    if(!o2) return;
+    o2.left = Math.round((o2.left - d.lot)*100)/100;
+    if(o2.left <= 1e-6) opens.splice(opens.indexOf(o2), 1);
+    out.push(mobTrade(d.sym, o2.dir, d.lot, o2.price, d.price, 0, 0, o2.d, d.d, d.profit, d.comm + d.swap, d.ticket));
   });
-  out.skipped = blocks.length - out.length - deals.length;
-  if(out.skipped < 0) out.skipped = 0;
+  out.skipped = 0;
   return out;
 }
 function mobTrade(sym, dir, lot, entry, exit, sl, tp, od, cd, profit, extra, ticket){
@@ -4114,7 +4170,7 @@ function mobTrade(sym, dir, lot, entry, exit, sl, tp, od, cd, profit, extra, tic
     emoBefore:"", emoAfter:"", confidence:0, notes:"", chart:"", ideaSrc:"", exitReason:""
   };
   if(!od) t._noOpen = true;
-  if(sym !== "GBPJPY"){
+  if(sym === goldSym()){
     var exp = (exit - entry) * (dir === "buy" ? 1 : -1) * lot * CONTRACT;
     if(profit !== null && Math.abs(Math.abs(profit) - Math.abs(exp)) <= Math.max(0.08, Math.abs(exp) * 0.04) && (profit < 0) !== (exp < 0) && Math.abs(exp) >= 0.01){
       profit = -profit; t.plOverride = Math.round((profit + (extra||0))*100)/100; /* хасах тэмдэг уншигдаагүй */
@@ -4126,17 +4182,20 @@ function mobTrade(sym, dir, lot, entry, exit, sl, tp, od, cd, profit, extra, tic
   return t;
 }
 function ocrRead(files){
-  var all = [], skipped = 0;
+  var all = [], skipped = 0, texts = [];
   var guard = new Promise(function(_, rej){ setTimeout(function(){ rej(new Error("timeout")); }, 120000); });
   return Promise.race([guard, ocrWorker()]).then(function(w){
     return files.reduce(function(pr, f){
       return pr.then(function(){ return ocrPrep(f); })
                .then(function(cv){ return w.recognize(cv); })
-               .then(function(r){ var tx = (r && r.data && r.data.text) || ""; ocr.last = tx; var rows = parseOcrRows(tx); if(!rows.length) rows = parseOcrMobile(tx); skipped += rows.skipped || 0; all = all.concat(rows); });
+               .then(function(r){ var tx = (r && r.data && r.data.text) || ""; texts.push(tx); var rows = parseOcrRows(tx); skipped += rows.skipped || 0; all = all.concat(rows); });
     }, Promise.resolve());
   }).then(function(){
     return Promise.race([guard, Promise.resolve()]);
   }).then(function(){
+    ocr.last = texts.join("\n");
+    /* компьютерийн хүснэгт олдохгүй бол утасны апп-ын жагсаалт гэж үзнэ — бүх зургийг хамтад нь (in/out өөр зурган дээр байж болно) */
+    if(!all.length){ all = parseOcrMobile(ocr.last); skipped = 0; }
     var seen = {};
     var res = all.filter(function(t){ if(seen[t.id]) return false; seen[t.id] = 1; return true; });
     res.skipped = skipped;
