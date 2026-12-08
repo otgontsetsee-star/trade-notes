@@ -3750,6 +3750,7 @@ function shotPaint(){
 function shotDup(t){
   return state.trades.filter(function(x){
     if(x.id === t.id) return true;
+    if(!t.time && t.closeDate) return x.dir === t.dir && (x.closeDate || x.date) === t.closeDate && Math.abs(num(x.entry) - num(t.entry)) < 0.005 && Math.abs(num(x.exit) - num(t.exit)) < 0.005;
     return x.date === t.date && x.dir === t.dir && Math.abs(num(x.entry) - num(t.entry)) < 0.005
       && (!t.time || !x.time || x.time === t.time);
   })[0] || null;
@@ -3954,8 +3955,9 @@ function ocrPrep(file){
       var p = x0.getImageData(0, 0, w, h).data, g = new Float32Array(w*h), sum = 0, i;
       for(i = 0; i < w*h; i++){ g[i] = 0.299*p[i*4] + 0.587*p[i*4+1] + 0.114*p[i*4+2]; sum += g[i]; }
       var dark = sum / (w*h) < 128;
-      /* гараар зурсан тод улаан зураасыг (r>180, g,b<70) дэвсгэр болгоно — улаан текст (g≈96), улаан нүд (r<160) хэвээр */
-      for(i = 0; i < w*h; i++){ if(p[i*4] > 180 && p[i*4+1] < 70 && p[i*4+2] < 70) g[i] = dark ? 0 : 255; }
+      /* гараар зурсан тод улаан зураасыг (r>180, g,b<70) дэвсгэр болгоно — улаан текст (g≈96), улаан нүд (r<160) хэвээр.
+         Утасны (босоо) зурагт sell/алдагдал улаан өнгөөр бичигддэг тул арилгахгүй. */
+      if(h < w*1.2) for(i = 0; i < w*h; i++){ if(p[i*4] > 180 && p[i*4+1] < 70 && p[i*4+2] < 70) g[i] = dark ? 0 : 255; }
       if(dark) for(i = 0; i < w*h; i++) g[i] = 255 - g[i];
       var k = Math.max(1, Math.min(3, 9000 / w, 6000 / h)), W = Math.round(w*k), H = Math.round(h*k);
       var hx = lanczosW(w, W), vy = lanczosW(h, H), tmp = new Float32Array(W*h), x, y, t, a;
@@ -4027,6 +4029,102 @@ function parseOcrRows(text){
   out.skipped = Math.max(0, tried - out.length);
   return out;
 }
+/* MT5 утасны апп (iPhone/Android) History: «GOLD, sell 0.01   -0.04» / «3572.86 → 3572.90   2026.11.20 17:04:29» */
+function parseOcrMobile(text){
+  var lines = text.split(/\r?\n/), blocks = [], cur = null;
+  var HEAD = /^\W{0,3}([A-Za-z][A-Za-z0-9.#]{2,11})\s*[,.;:]?\s+(b[uv][yv]|s[e3][l1!|iI]{1,2})(?=[\s,.]|$)[\s,.]*(in|out|by)?\s*(\d{1,3}[.,]\d{1,2})(?!\d)(.*)$/i;
+  lines.forEach(function(raw){
+    var line = raw.replace(/[‘’`´]/g, "'").trim(); if(!line) return;
+    var h = line.match(HEAD);
+    if(h && !/^(profit|deposit|balance|swap|commission|credit|withdraw)/i.test(h[1])){
+      cur = {sym:h[1], dir:/^s/i.test(h[2]) ? "sell" : "buy", io:(h[3]||"").toLowerCase(), lot:num(h[4].replace(",", ".")), rest:[h[5]||""]};
+      blocks.push(cur); return;
+    }
+    if(cur) cur.rest.push(line);
+  });
+  var md = function(x){ return mtDate(String(x).replace(/^(\d{4})\D(\d{2})\D(\d{2})\s+(\d{2})\D(\d{2}).*$/, "$1.$2.$3 $4:$5")); };
+  var dRe = /(\d{4})[.\-\/:](\d{2})[.\-\/:](\d{2})\s+(\d{2})[:.](\d{2})(?:[:.]\d{2})?/g;
+  var deals = [];
+  var out = blocks.map(function(b){
+    var all = b.rest.join("\n"), dates = [], open = null, sl = 0, tp = 0, swap = 0, comm = 0, ticket = "", m;
+    b.rest.forEach(function(l){
+      var dm = l.match(/(\d{4})[.\-\/:](\d{2})[.\-\/:](\d{2})\s+(\d{2})[:.](\d{2})/);
+      var lab = l.toLowerCase().replace(/\s+/g, "");
+      var val = (l.replace(dRe, " ").split(/[:：]/).slice(1).join(":").match(/-?\d+(?:[.,]\d+)?/) || [""])[0].replace(",", ".");
+      if(/^s\/?l\b|^s\/l|^stoploss/.test(lab)) sl = num(val);
+      else if(/^t\/?p\b|^t\/p|^takeprofit/.test(lab)) tp = num(val);
+      else if(/^swap/.test(lab)) swap = num(val);
+      else if(/^commission|^комис/.test(lab)) comm = num(val);
+      else if(/^(open|нээ)/.test(lab) && dm) open = dm;
+      var tk = l.match(/(?:#|\bid\b|position|ticket|order)\s*:?\s*#?\s*(\d{6,})/i); if(tk) ticket = tk[1];
+    });
+    while((m = dRe.exec(all))) dates.push(m);
+    dRe.lastIndex = 0;
+    /* үнэ: огноо, хувь хассаны дараах аравтын бутархай тоонууд */
+    var clean = all.replace(dRe, " ").replace(/-?\d+(?:\.\d+)?\s*%/g, " ");
+    dRe.lastIndex = 0;
+    var priceLine = b.rest.slice(1).concat(b.rest[0]).filter(function(l){ return !/^\s*(s\s*\/\s*l|t\s*\/\s*p|swap|commission|open|id|position)/i.test(l); })
+      .map(function(l){ return l.replace(dRe, " "); }).join(" ");
+    dRe.lastIndex = 0;
+    var pr = (priceLine.match(/\d{2,5}\.\d{2,5}/g) || []).map(num).filter(function(v){ return v > 50; });
+    var pf = (b.rest[0].replace(dRe, " ").match(/[-–—]?\s?\d+(?:[ ,]\d{3})*\.\d{2}\b/g) || []);
+    dRe.lastIndex = 0;
+    var profit = pf.length ? num(pf[pf.length-1].replace(/[–—]/, "-").replace(/[\s,]/g, "")) : null;
+    if(profit === null){
+      var nx = (b.rest[1] || "").replace(dRe, " "); dRe.lastIndex = 0;
+      var pm = nx.match(/(?:^|\s)([-–—]?\d+\.\d{2})\s*$/); if(pm && pr.length > 2) profit = num(pm[1].replace(/[–—]/, "-"));
+    }
+    var sym = ocrSym(b.sym);
+    if(b.io){ /* Deals таб: in/out тусдаа мөр */
+      deals.push({sym:sym, dir:b.dir, io:b.io, lot:b.lot, price:pr[0]||0, d:dates[0] ? md(dates[0][0]) : null, profit:profit, comm:comm, swap:swap, ticket:ticket});
+      return null;
+    }
+    if(pr.length < 2 || !(b.lot > 0 && b.lot < 100)) return null;
+    var entry = pr[0], exit = pr[1];
+    var rest = dates.filter(function(x){ return !open || x[0].slice(0,16) !== open[0].slice(0,16); });
+    if(!open && rest.length > 1) rest.sort(function(a, b){ return a[0] < b[0] ? -1 : 1; });
+    var cd = rest.length ? md(rest[rest.length-1][0]) : (open ? md(open[0]) : null);
+    var od = open ? md(open[0]) : (rest.length > 1 ? md(rest[0][0]) : null);
+    if(!cd) return null;
+    return mobTrade(sym, b.dir, b.lot, entry, exit, sl, tp, od, cd, profit, comm + swap, ticket);
+  }).filter(Boolean);
+  /* Deals: in → out хосолно */
+  var opens = [];
+  deals.forEach(function(d){
+    if(d.io === "in"){ opens.push(d); return; }
+    if(d.io !== "out" || !d.d) return;
+    var k = -1;
+    for(var i = 0; i < opens.length; i++){ var o = opens[i]; if(o.sym === d.sym && o.dir !== d.dir && Math.abs(o.lot - d.lot) < 1e-6){ k = i; break; } }
+    var o2 = k >= 0 ? opens.splice(k, 1)[0] : null;
+    if(!o2 || !o2.price || !d.price) return;
+    out.push(mobTrade(d.sym, o2.dir, d.lot, o2.price, d.price, 0, 0, o2.d, d.d, d.profit, d.comm + d.swap + o2.comm, d.ticket || o2.ticket));
+  });
+  out.skipped = blocks.length - out.length - deals.length;
+  if(out.skipped < 0) out.skipped = 0;
+  return out;
+}
+function mobTrade(sym, dir, lot, entry, exit, sl, tp, od, cd, profit, extra, ticket){
+  var t = {
+    id: ticket ? "mt5-"+ticket : "mt5m-"+(cd.date+cd.time+entry+exit).replace(/[^0-9A-Za-z]/g,""),
+    imported:true, journaled:false, symbol:sym,
+    date: od ? od.date : cd.date, time: od ? od.time : "", closeDate:cd.date, closeTime:cd.time,
+    dir:dir, lot:lot, entry:entry, sl:sl||0, tp:tp||0, exit:exit,
+    fees: extra ? -extra : 0, plOverride: profit === null ? "" : Math.round((profit + (extra||0))*100)/100,
+    session: od ? autoSession(od.time, srvOffAt(od.date)) : "", setup:"", tf:"", bias:"", checks:{}, mistakes:[],
+    emoBefore:"", emoAfter:"", confidence:0, notes:"", chart:"", ideaSrc:"", exitReason:""
+  };
+  if(!od) t._noOpen = true;
+  if(sym !== "GBPJPY"){
+    var exp = (exit - entry) * (dir === "buy" ? 1 : -1) * lot * CONTRACT;
+    if(profit !== null && Math.abs(Math.abs(profit) - Math.abs(exp)) <= Math.max(0.08, Math.abs(exp) * 0.04) && (profit < 0) !== (exp < 0) && Math.abs(exp) >= 0.01){
+      profit = -profit; t.plOverride = Math.round((profit + (extra||0))*100)/100; /* хасах тэмдэг уншигдаагүй */
+    }
+    if(profit === null || Math.abs(profit - exp) > Math.max(0.08, Math.abs(exp) * 0.04)){ t.plOverride = ""; if(profit !== null) t._warn = true; }
+  }
+  if(sl && Math.abs(exit - sl) <= 0.3) t.exitReason = "sl";
+  else if(tp && Math.abs(exit - tp) <= 0.3) t.exitReason = "tp";
+  return t;
+}
 function ocrRead(files){
   var all = [], skipped = 0;
   var guard = new Promise(function(_, rej){ setTimeout(function(){ rej(new Error("timeout")); }, 120000); });
@@ -4034,7 +4132,7 @@ function ocrRead(files){
     return files.reduce(function(pr, f){
       return pr.then(function(){ return ocrPrep(f); })
                .then(function(cv){ return w.recognize(cv); })
-               .then(function(r){ var rows = parseOcrRows((r && r.data && r.data.text) || ""); skipped += rows.skipped || 0; all = all.concat(rows); });
+               .then(function(r){ var tx = (r && r.data && r.data.text) || ""; ocr.last = tx; var rows = parseOcrRows(tx); if(!rows.length) rows = parseOcrMobile(tx); skipped += rows.skipped || 0; all = all.concat(rows); });
     }, Promise.resolve());
   }).then(function(){
     return Promise.race([guard, Promise.resolve()]);
@@ -4070,7 +4168,11 @@ function shotRead(files){
       shotApply(trades, note);
     }).catch(function(e){
       shot.busy = false;
-      if(ocrOk()){ shot.noGem = true; toast("AI завгүй байна — текст танихаар уншиж байна"); shotRead(files); shot.noGem = false; return; }
+      var gm = (e && e.code === "key") ? "Gemini түлхүүр хүчингүй байна — Тохиргоо → Juni AI хэсэгт шинэ түлхүүр хийгээрэй"
+        : (e && (e.code === "quota" || e.code === "busy")) ? "Gemini-ийн үнэгүй хязгаар түр дүүрсэн/завгүй байна"
+        : "AI алдаа: "+String((e && e.message) || e || "").slice(0,80);
+      try{ console.warn("gemVision", e); }catch(x){}
+      if(ocrOk()){ shot.noGem = true; shot.gemWhy = gm; toast("AI уншиж чадсангүй — текст танихаар уншиж байна"); shotRead(files); shot.noGem = false; return; }
       shot.err = "AI зургийг уншиж чадсангүй ("+String((e && e.message) || e).slice(0,90)+"). Дахин оролдоорой.";
       if(state.tab==="form") shotPaint();
     });
@@ -4078,16 +4180,21 @@ function shotRead(files){
   }
   if(!shotCan()){
     shot.ctl = null;
+    var why = shot.gemWhy || ""; shot.gemWhy = "";
     ocrRead(files).then(function(trades){
       shot.busy = false;
       if(!trades.length){
-        shot.err = "Зурагнаас арилжаа уншиж чадсангүй. MT5 компьютерийн History цонхны мөрүүд бүтэн, дээгүүр нь зураасгүй харагдахаар дэлгэцийн зураг аваарай.";
+        shot.err = "Зурагнаас арилжаа уншиж чадсангүй. MT5-ийн History (утасны апп эсвэл компьютер) жагсаалт бүтэн, тод, дээгүүр нь зураасгүй харагдахаар дэлгэцийн зураг аваарай."
+          + (why ? " ("+why+")" : (!gemKey() && !shotCan() ? " Зөвлөгөө: Тохиргоо → Juni AI хэсэгт үнэгүй Gemini түлхүүр хийвэл ямар ч зургийг AI уншина." : ""));
         if(state.tab==="form") shotPaint(); return;
       }
       var warn = trades.filter(function(t){ return t._warn; }), sk = trades.skipped || 0;
       trades.forEach(function(t){ delete t._warn; });
       var nt = [];
       if(warn.length) nt.push(warn.map(function(t){ return t.date+" "+t.time; }).join(", ")+" — ашгийн тоог тод уншиж чадсангүй, үнээр нь бодлоо. Шалгаарай.");
+      var no = trades.filter(function(t){ return t._noOpen; }); trades.forEach(function(t){ delete t._noOpen; });
+      if(no.length) nt.push("Утасны History-д нээсэн цаг харагддаггүй тул "+no.length+" арилжааны нээсэн цагийг хоосон үлдээлээ — мөрөн дээр нь дарж дэлгээд (Open, S/L, T/P гарна) зураг авбал бүрэн орно.");
+      if(why) nt.push(why+" — тиймээс текст танихаар уншлаа.");
       if(sk) nt.push(sk+" мөр бүдэг/дээгүүр нь зурсан тул уншиж чадсангүй — тэр мөрийг зураасгүйгээр дахин явуулаарай.");
       shotApply(trades, nt.join(" "));
     }).catch(function(e){
