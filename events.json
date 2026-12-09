@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-07",
+ "updated": "2026-12-09",
  "items": [
   {
    "id": "202609011400-JOLTS",
@@ -1684,6 +1684,23 @@
     "GBPJPY"
    ],
    "cur": "GBP",
+   "note": "",
+   "src": "ForexFactory",
+   "allDay": false,
+   "approx": false
+  },
+  {
+   "id": "ff-202612081430-TreasurySecBessentSpeaks",
+   "t": "2026-12-08T14:30Z",
+   "code": "Speech",
+   "title": "АНУ · Treasury Sec Bessent Speaks",
+   "imp": 2,
+   "tags": [
+    "XAU",
+    "XAG",
+    "DXY"
+   ],
+   "cur": "USD",
    "note": "",
    "src": "ForexFactory",
    "allDay": false,
