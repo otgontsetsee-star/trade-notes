@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-13",
+ "updated": "2026-12-15",
  "items": [
   {
    "id": "202609011400-JOLTS",
@@ -1928,7 +1928,7 @@
     "DXY"
    ],
    "cur": "USD",
-   "note": "Таамаг 11.8 · Өмнөх 6.3",
+   "note": "Таамаг 12.3 · Өмнөх 6.3",
    "src": "ForexFactory",
    "allDay": false,
    "approx": false
@@ -1975,7 +1975,7 @@
     "GBPJPY"
    ],
    "cur": "GBP",
-   "note": "Таамаг -0.2% · Өмнөх 0.7%",
+   "note": "Таамаг -0.3% · Өмнөх 0.7%",
    "src": "ForexFactory",
    "allDay": false,
    "approx": false
