@@ -442,6 +442,7 @@ body.drag-img::after{content:"Зургаа энд тавь — Juni уншаад
 /* ---------- Juni туслах ---------- */
 .bot{position:fixed;left:0;top:0;z-index:40;width:72px;height:76px;pointer-events:none}
 .bot[hidden]{display:none}
+.bot{display:none!important} /* Juni pet-ийг больсон — дүр нь лого болсон */
 .bot.walking{transition:left var(--walk,2s) cubic-bezier(.45,.05,.55,.95), top var(--walk,2s) cubic-bezier(.45,.05,.55,.95)}
 .bot-btn{pointer-events:auto;background:none;border:0;padding:0;cursor:grab;width:72px;height:76px;display:block;touch-action:none;
   filter:drop-shadow(0 6px 8px rgba(30,27,46,.22));animation:botFloat 3s ease-in-out infinite}
@@ -707,6 +708,7 @@ h1,h2,h3,.kpi .v,.trio b,.cal-month,.ne-title,.donut-wrap b,.streak b{letter-spa
 /* бренд */
 .logo{display:flex;align-items:center;gap:10px;width:auto;height:auto;margin-bottom:6px;border-radius:0;object-fit:initial}
 .logo-mark{width:38px;height:38px;flex:none;display:block}
+.logo-orb svg{width:100%;height:100%;display:block}
 .logo .wm{font-size:24px;font-weight:800;letter-spacing:-.06em;line-height:1;color:var(--ink)}
 .side{background:var(--surface-0);border-right:1px solid var(--line)}
 .side .brand small{margin-top:2px}
@@ -964,7 +966,7 @@ tr.detail td{background:var(--surface-0)}
 .side .brand::after{content:"";position:absolute;right:-50px;top:-50px;width:140px;height:140px;border-radius:50%;
   background:radial-gradient(circle, rgba(240,120,45,.22), transparent 68%);pointer-events:none}
 .side .brand .logo{margin-bottom:4px;gap:11px}
-.side .brand .logo-mark{width:42px;height:42px;filter:drop-shadow(0 6px 14px rgba(219,91,20,.35))}
+.side .brand .logo-mark{width:42px;height:42px;filter:drop-shadow(0 6px 14px rgba(226,90,78,.42))}
 .side .brand .wm{color:#fff;font-size:28px;letter-spacing:-.065em;display:inline-flex;align-items:flex-end}
 .side .brand .wm i{display:inline-block;width:8px;height:8px;border-radius:50%;margin:0 0 6px 3px;background:linear-gradient(135deg,#DB5B14,#E84A45);box-shadow:0 0 10px rgba(232,74,69,.8)}
 .side .brand small{color:rgba(255,255,255,.55);font-size:11.5px;letter-spacing:.01em;position:relative;z-index:1}
@@ -984,7 +986,7 @@ tr.detail td{background:var(--surface-0)}
 <div class="app">
   <aside class="side">
     <div class="brand">
-      <div class="logo"><svg class="logo-mark" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="jnG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#DB5B14"/><stop offset="1" stop-color="#E84A45"/></linearGradient></defs><rect width="64" height="64" rx="18" fill="#161616"/><rect x=".5" y=".5" width="63" height="63" rx="17.5" fill="none" stroke="rgba(255,255,255,.10)"/><path d="M32 15 L48 43 L16 43 Z" fill="#fff" stroke="#fff" stroke-width="12" stroke-linejoin="round"/><rect x="24" y="36" width="16" height="13" rx="3.5" fill="url(#jnG)"/><circle cx="27" cy="31" r="1.9" fill="#0E0E0E"/><circle cx="37" cy="31" r="1.9" fill="#0E0E0E"/></svg><span class="wm">juni<i></i></span></div>
+      <div class="logo"><span class="logo-mark logo-orb"><svg class="orb-svg" viewBox="0 0 100 100" aria-hidden="true"><defs><clipPath id="ocLg"><circle cx="50" cy="50" r="46"/></clipPath><radialGradient id="obLg" cx="42%" cy="34%" r="72%"><stop offset="0" stop-color="#FCD3CB"/><stop offset=".3" stop-color="#F08C80"/><stop offset=".62" stop-color="#D2433F"/><stop offset=".88" stop-color="#8C1C22"/><stop offset="1" stop-color="#5A0B10"/></radialGradient><linearGradient id="rbLg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFF1EC"/><stop offset=".5" stop-color="#F7A497"/><stop offset="1" stop-color="#D2433F" stop-opacity=".2"/></linearGradient><linearGradient id="rdLg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#C8343A" stop-opacity=".75"/><stop offset="1" stop-color="#6A0E14" stop-opacity=".9"/></linearGradient><radialGradient id="ovLg" cx="50%" cy="46%" r="54%"><stop offset=".7" stop-color="#5A0B10" stop-opacity="0"/><stop offset="1" stop-color="#4A070C" stop-opacity=".55"/></radialGradient><linearGradient id="tpLg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".35"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/></linearGradient><radialGradient id="hlLg" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#fff" stop-opacity=".95"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient><filter id="blLg" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation=".9"/></filter></defs><g clip-path="url(#ocLg)"><circle cx="50" cy="50" r="46" fill="url(#obLg)"/><g filter="url(#blLg)"><animateTransform attributeName="transform" type="translate" values="-6 1;6 -1;-6 1" dur="8s" repeatCount="indefinite"/><path d="M-8 62 C 18 32, 44 88, 70 52 S 104 38, 110 40 L110 110 L-8 110 Z" fill="url(#rdLg)"/><path d="M-8 54 C 20 26, 44 80, 68 46 S 100 32, 110 36 L110 45 C 94 42, 78 62, 66 62 S 24 44, -8 66 Z" fill="url(#rbLg)" opacity=".92"/><path d="M0 80 C 26 62, 50 94, 78 72 S 102 64, 110 66 L110 71 C 92 70, 80 88, 60 86 S 24 74, 0 86 Z" fill="url(#rbLg)" opacity=".55"/></g><circle cx="50" cy="50" r="46" fill="url(#tpLg)"/><circle cx="50" cy="50" r="46" fill="url(#ovLg)"/><ellipse cx="38" cy="24" rx="20" ry="9.5" transform="rotate(-22 38 24)" fill="url(#hlLg)" opacity=".8"/><ellipse cx="31" cy="21" rx="5.5" ry="2.6" transform="rotate(-22 31 21)" fill="#fff" opacity=".95"/><path d="M22 78 A 34 34 0 0 0 78 78" fill="none" stroke="#FFC7BC" stroke-opacity=".35" stroke-width="2.4" stroke-linecap="round"/></g><circle cx="50" cy="50" r="45.6" fill="none" stroke="#fff" stroke-opacity=".3" stroke-width=".9"/></svg></span><span class="wm">juni<i></i></span></div>
             <small>Арилжааны AI журнал</small>
             <div class="brand-live" id="brandLive"><span class="live-dot"></span><b id="brandSess">—</b><span id="brandClock">--:--</span></div>
     </div>
@@ -3484,21 +3486,6 @@ function viewSettings(){
         }).join("")+'</div>'
       : '<div class="empty" style="padding:20px">MT5 тайлан импортлоход орлогын гүйлгээ энд харагдана. Эрсдэлийн хувийг арилжаа бүрийн үеийн балансаас бодно.</div>')
   + '</div>'
-  + (function(){
-      var B = botCfg();
-      return '<div class="panel"><header><h3>Juni туслах</h3><span class="dim">дэлгэц дээрх сануулагч</span></header>'
-        + '<div class="checks">'
-          + '<label class="check"><input type="checkbox" id="botOn"'+(B.on?" checked":"")+'><span>Juni-г харуулах — өдрийн арилжааны тоо, сессийн цаг, ойртож буй мэдээ, алдааны сануулга</span></label>'
-          + '<label class="check"><input type="checkbox" id="botRoam"'+(B.roam?" checked":"")+'><span>Дэлгэц дээгүүр алхаж явах (чирж дуртай газраа тавьж болно)</span></label>'
-          + '<label class="check"><input type="checkbox" id="botNotify"'+(B.notify?" checked":"")+'><span>Өөр таб дээр байхад хөтчийн мэдэгдэл илгээх</span></label>'
-        + '</div>'
-        + '<div class="form-grid" style="margin-top:14px">'
-          + f("botEvery","Хэр давтамжтай сануулах",'<select id="botEvery">'+[[15,"15 минут тутам"],[30,"30 минут тутам"],[60,"Цаг тутам"],[120,"2 цаг тутам"]].map(function(o){ return '<option value="'+o[0]+'"'+(B.every===o[0]?" selected":"")+'>'+o[1]+'</option>'; }).join("")+'</select>')
-        + '</div>'
-        + '<div class="form-actions" style="margin-top:14px"><button class="btn primary" id="saveBot">Хадгалах</button><button class="btn ghost" id="botTest">Одоо сануулах</button></div>'
-        + '<div class="dim" style="font-size:12.5px;margin-top:10px;line-height:1.5">Том мэдээ 15 минутын дотор гарах гэж байвал давтамжаас үл хамааран шууд сануулна. Хуудас нээлттэй үед л ажиллана.</div>'
-      + '</div>';
-    })()
   + acctPanel()
   + '<div class="panel"><header><h3>Өгөгдөл</h3></header>'
     + '<div style="font-size:13.5px;display:flex;flex-direction:column;gap:10px">'
@@ -4884,6 +4871,7 @@ function botRoam(){
   window.addEventListener("resize", function(){ if(botPos) botPlace(botPos); });
 })();
 function botSay(run){
+  return; /* pet хасагдсан */
   var B = botCfg(), box = botBox();
   if(!box || !B.on) return;
   document.getElementById("botMsg").innerHTML = botLines().join("");
@@ -4907,6 +4895,7 @@ function botSay(run){
   }
 }
 function botTick(){
+  return; /* pet хасагдсан */
   var B = botCfg(), box = botBox();
   if(!B.on){ if(box) box.hidden = true; return; }
   var soon = botSoonEvent(15);
