@@ -2233,7 +2233,7 @@ function vaultMoveAccts(vt, map){
 /* vault-ын «reconcile»: тухайн дансны тодорхой хугацааны арилжааг MT5-ийн жинхэнэ жагсаалттай яг тааруулна.
    Таарсан арилжааны тэмдэглэл хадгалагдана; MT5-д байхгүй (давхардсан г.м.) арилжааг устгаж нөөцөлнө; дутууг нэмнэ. Нэг удаа л ажиллана. */
 function vaultReconcile(o, map){
-  var rs = Array.isArray(o.reconcile) ? o.reconcile : [], done = {}, info = {add:0, del:0, fix:0, ran:false};
+  var rs = Array.isArray(o.reconcile) ? o.reconcile : [], done = {}, info = {add:0, del:0, fix:0, ran:false, deps:[]};
   try{ done = JSON.parse(localStorage.getItem("xau_rec_done") || "{}") || {}; }catch(e){}
   rs.forEach(function(r){
     if(!r || !r.id || !r.acct || done[r.id]) return;
@@ -2264,6 +2264,7 @@ function vaultReconcile(o, map){
     A.forEach(function(a){ if(!used[a.id]){ map[a.id] = Object.assign({}, a); info.add++; } });
     A.forEach(function(a){ var t = map[a.id]; if(t && !t.session && t.time) t.session = autoSession(t.time, srvOffAt(t.date)); });
     info.del += removed.length; info.ran = true;
+    if(Array.isArray(r.deposits)) info.deps.push({acct:r.acct, deposits:r.deposits});
     if(removed.length){
       try{ var bk = JSON.parse(localStorage.getItem("xau_rec_backup") || "[]"); localStorage.setItem("xau_rec_backup", JSON.stringify(bk.concat(removed))); }catch(e){}
     }
@@ -2281,6 +2282,15 @@ function vaultApply(o, ver){
   var moved = vaultMoveAccts(o.trades, map);
   o.trades.forEach(function(t){ if(t && t.id && (!had || !map[t.id])){ if(!map[t.id]) n++; map[t.id] = t; } });
   var added = importSettings(o.settings, had);
+  /* reconcile: дансны орлого/татлагыг MT5-ийн жагсаалтаар солино */
+  if(rec.deps.length){
+    syncAcct();
+    rec.deps.forEach(function(x){
+      var e = acctList().filter(function(a){ return a.id === x.acct; })[0]; if(!e) return;
+      e.deposits = x.deposits.map(function(d){ return Object.assign({}, d); });
+      if(curAcct() === x.acct) state.settings.deposits = e.deposits.map(function(d){ return Object.assign({}, d); });
+    });
+  }
   resplit(Object.keys(map).map(function(k){ return map[k]; }));
   /* шинэ төхөөрөмж дээр хамгийн сүүлд арилжаа хийсэн дансаар нээнэ */
   if(!had){
