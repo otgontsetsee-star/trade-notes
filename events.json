@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-15",
+ "updated": "2026-12-21",
  "items": [
   {
    "id": "202609011400-JOLTS",
@@ -2015,6 +2015,23 @@
    "approx": false
   },
   {
+   "id": "ff-202612221500-CBConsumerConfidence",
+   "t": "2026-12-22T15:00Z",
+   "code": "CB",
+   "title": "АНУ · CB Consumer Confidence",
+   "imp": 2,
+   "tags": [
+    "XAU",
+    "XAG",
+    "DXY"
+   ],
+   "cur": "USD",
+   "note": "Таамаг 101.6 · Өмнөх 103.3",
+   "src": "ForexFactory",
+   "allDay": false,
+   "approx": false
+  },
+  {
    "id": "202612231330-PCE",
    "t": "2026-12-23T13:30Z",
    "code": "PCE",
@@ -2028,6 +2045,73 @@
    "cur": "USD",
    "note": "11-р сарын PCE",
    "src": "BEA",
+   "allDay": false,
+   "approx": false
+  },
+  {
+   "id": "ff-202612231330-FinalGDPPriceIndexqq",
+   "t": "2026-12-23T13:30Z",
+   "code": "GDP",
+   "title": "АНУ · Final GDP Price Index q/q",
+   "imp": 2,
+   "tags": [
+    "XAU",
+    "XAG",
+    "DXY"
+   ],
+   "cur": "USD",
+   "note": "Таамаг 1.9% · Өмнөх 1.9%",
+   "src": "ForexFactory",
+   "allDay": false,
+   "approx": false
+  },
+  {
+   "id": "ff-202612231330-FinalGDPqq",
+   "t": "2026-12-23T13:30Z",
+   "code": "GDP",
+   "title": "АНУ · Final GDP q/q",
+   "imp": 3,
+   "tags": [
+    "XAU",
+    "XAG",
+    "DXY",
+    "OIL"
+   ],
+   "cur": "USD",
+   "note": "Таамаг 4.3% · Өмнөх 4.3%",
+   "src": "ForexFactory",
+   "allDay": false,
+   "approx": false
+  },
+  {
+   "id": "ff-202612240105-BOJGovUedaSpeaks",
+   "t": "2026-12-24T01:05Z",
+   "code": "Speech",
+   "title": "Япон · BOJ Gov Ueda Speaks",
+   "imp": 3,
+   "tags": [
+    "GBPJPY",
+    "XAU"
+   ],
+   "cur": "JPY",
+   "note": "",
+   "src": "ForexFactory",
+   "allDay": false,
+   "approx": false
+  },
+  {
+   "id": "ff-202612242330-TokyoCoreCPIyy",
+   "t": "2026-12-24T23:30Z",
+   "code": "JP CPI",
+   "title": "Япон · Tokyo Core CPI y/y",
+   "imp": 2,
+   "tags": [
+    "GBPJPY",
+    "XAU"
+   ],
+   "cur": "JPY",
+   "note": "Таамаг 3.2% · Өмнөх 2.9%",
+   "src": "ForexFactory",
    "allDay": false,
    "approx": false
   },
