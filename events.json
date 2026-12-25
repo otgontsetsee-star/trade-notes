@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-21",
+ "updated": "2026-12-25",
  "items": [
   {
    "id": "202609011400-JOLTS",
@@ -2084,8 +2084,8 @@
    "approx": false
   },
   {
-   "id": "ff-202612240105-BOJGovUedaSpeaks",
-   "t": "2026-12-24T01:05Z",
+   "id": "ff-202612240344-BOJGovUedaSpeaks",
+   "t": "2026-12-24T03:44Z",
    "code": "Speech",
    "title": "Япон · BOJ Gov Ueda Speaks",
    "imp": 3,
