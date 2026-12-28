@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-25",
+ "updated": "2026-12-28",
  "items": [
   {
    "id": "202609011400-JOLTS",
@@ -2131,6 +2131,24 @@
    "note": "",
    "src": "",
    "allDay": true,
+   "approx": false
+  },
+  {
+   "id": "ff-202612301900-FOMCMeetingMinutes",
+   "t": "2026-12-30T19:00Z",
+   "code": "Minutes",
+   "title": "АНУ · FOMC Meeting Minutes",
+   "imp": 3,
+   "tags": [
+    "XAU",
+    "XAG",
+    "DXY",
+    "OIL"
+   ],
+   "cur": "USD",
+   "note": "",
+   "src": "ForexFactory",
+   "allDay": false,
    "approx": false
   }
  ]
