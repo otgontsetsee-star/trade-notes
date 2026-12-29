@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-28",
+ "updated": "2026-12-29",
  "items": [
   {
    "id": "202609011400-JOLTS",
@@ -2131,6 +2131,23 @@
    "note": "",
    "src": "",
    "allDay": true,
+   "approx": false
+  },
+  {
+   "id": "ff-202612281430-PresidentTrumpSpeaks",
+   "t": "2026-12-28T14:30Z",
+   "code": "Speech",
+   "title": "АНУ · President Trump Speaks",
+   "imp": 2,
+   "tags": [
+    "XAU",
+    "XAG",
+    "DXY"
+   ],
+   "cur": "USD",
+   "note": "",
+   "src": "ForexFactory",
+   "allDay": false,
    "approx": false
   },
   {
